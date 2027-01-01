@@ -17,7 +17,8 @@ let package = Package(
     targets: [
         .target(
             name: "RoutixSDK",
-            path: "RoutixSDK/Sources/RoutixSDK"
+            path: "RoutixSDK/Sources/RoutixSDK",
+            resources: [.process("PrivacyInfo.xcprivacy")]
         )
     ]
 )

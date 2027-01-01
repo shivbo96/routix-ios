@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7
+
+* Added Apple's privacy manifest (`PrivacyInfo.xcprivacy`).
+* Swift Package Manager installs from the top of the repository.
+* CocoaPods: requires iOS 15.0 or later.
+
 ## 1.0.5
 
 * Added `anonymous_device_id` persistence and automated mapping to event metadata payloads to resolve conversion attribution gaps.

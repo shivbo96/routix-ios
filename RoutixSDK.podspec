@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'RoutixSDK'
-  s.version          = '1.0.6'
+  s.version          = '1.0.7'
   s.summary          = 'Official Routix SDK for iOS. Attribute deep links and track conversion events.'
 
   s.description      = <<-DESC
@@ -15,7 +15,8 @@ The official Routix SDK for iOS. Empower your mobile application with industry-l
   s.ios.deployment_target = '15.0'
   s.swift_version = '5.0'
 
-  s.source_files = 'RoutixSDK/Sources/RoutixSDK/**/*'
+  s.source_files = 'RoutixSDK/Sources/RoutixSDK/**/*.swift'
+  s.resource_bundles = { 'RoutixSDK_Privacy' => ['RoutixSDK/Sources/RoutixSDK/PrivacyInfo.xcprivacy'] }
   
   # s.resource_bundles = {
   #   'RoutixSDK' => ['RoutixSDK/Assets/*.png']

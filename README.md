@@ -13,7 +13,7 @@ The official **Routix SDK** for native iOS applications. High-precision attribut
 Add to your `Podfile`:
 ```ruby
 # iOS 15.0 or later. CocoaPods no longer accepts new releases, so install from GitHub.
-pod 'RoutixSDK', :git => 'https://github.com/shivbo96/routix-ios.git', :commit => '32d989a84aa99a3122e14694096fe1dc5a85d7de'
+pod 'RoutixSDK', :git => 'https://github.com/shivbo96/routix-ios.git', :tag => 'v1.0.7'
 ```
 
 ### Swift Package Manager
