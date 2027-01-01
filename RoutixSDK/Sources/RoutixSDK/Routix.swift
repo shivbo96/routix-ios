@@ -5,7 +5,7 @@ public class Routix {
     public static let shared = Routix()
     private init() {}
 
-    private let version = "1.0.7"
+    private let version = "1.0.8"
     private var apiKey: String?
     private let baseUrl: String = "https://api.routix.link"
 
@@ -110,11 +110,14 @@ public class Routix {
 
             do {
                 let match = try JSONDecoder().decode(RoutixMatch.self, from: data)
-                if match.success {
-                    UserDefaults.standard.set(true, forKey: "routix_resolved")
-                    self.onAttribution?(match)
+                self.adoptReferral(data) { attached in
+                    guard attached else { completion(nil); return }
+                    if match.success {
+                        UserDefaults.standard.set(true, forKey: "routix_resolved")
+                        self.onAttribution?(match)
+                    }
+                    completion(match)
                 }
-                completion(match)
             } catch {
                 print("[Routix] Decode error: \(error)")
                 completion(nil)
@@ -124,9 +127,10 @@ public class Routix {
 
     // MARK: - Conversion Tracking
 
-    /// Track when a user installs the app via a specific link.
+    /// The server already counts the install when `resolve()` runs, so this sends nothing
+    /// (a second event would count the install twice). Kept so existing apps still build.
     public func trackInstall(code: String) {
-        trackEvent(code: code, type: "install")
+        print("[Routix] trackInstall: nothing to send, resolve() already counts the install.")
     }
 
     /// Track a lead event attributed to a specific link.
@@ -147,41 +151,92 @@ public class Routix {
     }
 
     /// Track a workspace-level custom event independent of any link.
+    private var journeySession = UUID().uuidString
+    private let journeyLock = NSLock()
+    private var journeyWaiters: [(String?) -> Void] = []
+    private var journeyKey: String { "routix_journey:\(apiKey ?? "")" }
+    public func setJourneyToken(_ token: String) { UserDefaults.standard.set(token, forKey: journeyKey) }
+    public func resetIdentity() { UserDefaults.standard.removeObject(forKey: journeyKey); journeySession = UUID().uuidString }
+    public func getJourneyToken(completion: @escaping (String?) -> Void) {
+        if let saved = UserDefaults.standard.string(forKey: journeyKey) { completion(saved); return }
+        guard apiKey != nil else { completion(nil); return }
+        journeyLock.lock()
+        journeyWaiters.append(completion)
+        let shouldStart = journeyWaiters.count == 1
+        journeyLock.unlock()
+        guard shouldStart else { return }
+        makePostRequest(endpoint: "/api/v1/journeys/start", payload: [:]) { data in
+            let result = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+            let token = (result?["data"] as? [String: Any])?["journey_token"] as? String
+            if let token = token { self.setJourneyToken(token) }
+            self.journeyLock.lock()
+            let waiters = self.journeyWaiters
+            self.journeyWaiters = []
+            self.journeyLock.unlock()
+            waiters.forEach { $0(token) }
+        }
+    }
+    /// Call right after a user registers. Shows up as "Signed up" in the User Journey Funnel.
+    public func trackSignup(metadata: [String: Any] = [:]) { trackCustomEvent(eventType: "signup", metadata: metadata) }
+    /// Call right after a user logs in.
+    public func trackLogin(metadata: [String: Any] = [:]) { trackCustomEvent(eventType: "login", metadata: metadata) }
+    /// Sends a "logout" event, then clears the local journey so the next person on this device starts fresh.
+    public func logout(metadata: [String: Any] = [:]) {
+        getJourneyToken { token in
+            guard let token = token else { self.resetIdentity(); return }
+            let payload: [String: Any] = ["journey_token": token, "event_name": "logout", "event_id": UUID().uuidString,
+                "timestamp": ISO8601DateFormatter().string(from: Date()), "session_id": self.journeySession, "platform": "ios", "properties": metadata]
+            self.makePostRequest(endpoint: "/api/v1/journeys/events", payload: payload) { _ in self.resetIdentity() }
+        }
+    }
+    public func trackScreen(name: String, metadata: [String: Any] = [:]) {
+        var properties = metadata
+        properties["screen_name"] = name
+        trackCustomEvent(eventType: "screen_view", metadata: properties)
+    }
     public func trackCustomEvent(eventType: String, metadata: [String: Any]? = nil) {
-        guard apiKey != nil else { return }
-        let deviceInfo = getDeviceInfo()
-        var payload: [String: Any] = metadata ?? [:]
-        if payload["anonymous_device_id"] == nil && payload["anonymousDeviceId"] == nil {
-            payload["anonymous_device_id"] = deviceInfo["anonymous_device_id"]
+        let eventId = metadata?["event_id"] as? String ?? UUID().uuidString
+        let timestamp = ISO8601DateFormatter().string(from: Date())
+        let name = serverEventName(eventType)
+        getJourneyToken { token in
+            guard let token = token else { return }
+            let payload: [String: Any] = ["journey_token": token, "event_name": name, "event_id": eventId,
+                "timestamp": timestamp, "session_id": self.journeySession, "platform": "ios", "properties": metadata ?? [:]]
+            self.makePostRequest(endpoint: "/api/v1/journeys/events", payload: payload) { data in
+                if data == nil { self.makePostRequest(endpoint: "/api/v1/journeys/events", payload: payload) { _ in } }
+            }
         }
-        if payload["device_info"] == nil && payload["deviceInfo"] == nil {
-            payload["device_info"] = deviceInfo
-        }
-        payload["event_type"] = eventType
-        payload["sdk_v"] = "ios-\(version)"
-        payload["timestamp"] = ISO8601DateFormatter().string(from: Date())
-        makePostRequest(endpoint: "/api/v1/track", payload: payload) { _ in }
     }
-
+    /// The server only accepts lowercase letters, digits and "_", starting with a letter,
+    /// so "Add To Cart" is sent as "add_to_cart".
+    private func serverEventName(_ raw: String) -> String {
+        let name = raw.lowercased()
+            .replacingOccurrences(of: "[^a-z0-9_]+", with: "_", options: .regularExpression)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "_"))
+        return name.first?.isNumber == true ? "event_" + name : name
+    }
     private func trackEvent(code: String, type: String, metadata: [String: Any]? = nil) {
-        let deviceInfo = getDeviceInfo()
-        var payload: [String: Any] = metadata ?? [:]
-        if payload["anonymous_device_id"] == nil && payload["anonymousDeviceId"] == nil {
-            payload["anonymous_device_id"] = deviceInfo["anonymous_device_id"]
-        }
-        if payload["device_info"] == nil && payload["deviceInfo"] == nil {
-            payload["device_info"] = deviceInfo
-        }
-        payload["sdk_v"] = "ios-\(version)"
-        payload["timestamp"] = ISO8601DateFormatter().string(from: Date())
-        makePostRequest(endpoint: "/api/v1/links/\(code)/\(type)", payload: payload) { _ in }
+        var properties = metadata ?? [:]
+        properties["link_code"] = code
+        trackCustomEvent(eventType: type == "track" ? (properties["event_type"] as? String ?? "activity") : type, metadata: properties)
     }
-
-    // MARK: - Networking
+    private func adoptReferral(_ data: Data, completion: @escaping (Bool) -> Void) {
+        let result = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        guard let referral = result?["referral"] as? [String: Any], let token = referral["journey_token"] as? String else { completion(true); return }
+        getJourneyToken { previous in
+            guard let previous = previous else { completion(false); return }
+            self.makePostRequest(endpoint: "/api/v1/journeys/attach", payload: ["journey_token": previous, "referral_token": token]) { data in
+                let result = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+                guard let joined = (result?["data"] as? [String: Any])?["journey_token"] as? String else { completion(false); return }
+                self.setJourneyToken(joined)
+                completion(true)
+            }
+        }
+    }
 
     private func makePostRequest(endpoint: String, payload: [String: Any], completion: @escaping (Data?) -> Void) {
         guard let url = URL(string: "\(baseUrl)\(endpoint)"),
-              let currentApiKey = apiKey else { return }
+              let currentApiKey = apiKey else { completion(nil); return }
 
         var request = URLRequest(url: url)
         request.httpMethod = "POST"

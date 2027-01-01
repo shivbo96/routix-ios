@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.8
+
+* Fixed: `resolve()` returned nothing when a link matched.
+* Events are sent to the journeys API, so `trackLead`, `trackSale` and `trackLinkEvent` work with a publishable key.
+* Added `trackSignup`, `trackLogin`, `trackScreen`, `logout`, `resetIdentity`, `getJourneyToken` and `setJourneyToken`.
+* Event names are made server safe: "Add To Cart" is sent as `add_to_cart`.
+* `trackInstall` no longer sends anything, because `resolve()` already counts the install.
+
 ## 1.0.7
 
 * Added Apple's privacy manifest (`PrivacyInfo.xcprivacy`).

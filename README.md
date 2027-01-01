@@ -1,6 +1,6 @@
 # Routix iOS SDK 🚀
 
-[![CocoaPods](https://img.shields.io/cocoapods/v/RoutixSDK?color=blue&logo=apple)](https://cocoapods.org/pods/RoutixSDK)
+[![Version](https://img.shields.io/github/v/tag/shivbo96/routix-ios?label=version&color=blue&logo=apple)](https://github.com/shivbo96/routix-ios/tags)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 The official **Routix SDK** for native iOS applications. High-precision attribution, deep linking, and conversion tracking for the Apple ecosystem.
@@ -13,7 +13,7 @@ The official **Routix SDK** for native iOS applications. High-precision attribut
 Add to your `Podfile`:
 ```ruby
 # iOS 15.0 or later. CocoaPods no longer accepts new releases, so install from GitHub.
-pod 'RoutixSDK', :git => 'https://github.com/shivbo96/routix-ios.git', :tag => 'v1.0.7'
+pod 'RoutixSDK', :git => 'https://github.com/shivbo96/routix-ios.git', :tag => 'v1.0.8'
 ```
 
 ### Swift Package Manager

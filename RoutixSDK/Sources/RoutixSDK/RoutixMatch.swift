@@ -55,7 +55,7 @@ public struct RoutixMatch: Codable {
     }
 }
 
-// MARK: - AnyCodable (supports String, Int, Double, Bool metadata values)
+// MARK: - AnyCodable (any JSON metadata value, including null, arrays and objects)
 
 public struct AnyCodable: Codable {
     public let value: Any
@@ -66,10 +66,13 @@ public struct AnyCodable: Codable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
+        if container.decodeNil() { value = NSNull(); return }
         if let x = try? container.decode(String.self)  { value = x; return }
         if let x = try? container.decode(Int.self)     { value = x; return }
         if let x = try? container.decode(Double.self)  { value = x; return }
         if let x = try? container.decode(Bool.self)    { value = x; return }
+        if let x = try? container.decode([AnyCodable].self) { value = x.map(\.value); return }
+        if let x = try? container.decode([String: AnyCodable].self) { value = x.mapValues(\.value); return }
         throw DecodingError.dataCorruptedError(
             in: container,
             debugDescription: "AnyCodable: unsupported value type"
@@ -82,5 +85,8 @@ public struct AnyCodable: Codable {
         else if let x = value as? Int    { try container.encode(x) }
         else if let x = value as? Double { try container.encode(x) }
         else if let x = value as? Bool   { try container.encode(x) }
+        else if let x = value as? [Any]  { try container.encode(x.map(AnyCodable.init)) }
+        else if let x = value as? [String: Any] { try container.encode(x.mapValues(AnyCodable.init)) }
+        else { try container.encodeNil() }
     }
 }
