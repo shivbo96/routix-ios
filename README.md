@@ -23,10 +23,9 @@ Add `https://github.com/shivbo96/routix-ios` as a package dependency.
 
 The Routix iOS SDK is built for high-precision attribution in a privacy-first world:
 
-- **Universal Links Support**: 100% accurate attribution for installed users without redirects.
+- **Universal Links Support**: Attribution for installed users without redirects.
 - **Deferred Deep Linking**: Uses high-integrity clipboard matching and probabilistic fingerprinting to carry context through the App Store.
-- **SKAdNetwork 4.0**: Built-in support for Apple's attribution framework with coarse and fine-grained conversion value mapping.
-- **Privacy First**: No IDFA required by default. Fully GDPR and CCPA compliant.
+- **Privacy First**: No IDFA required by default.
 - **Lightweight**: < 500kb binary footprint with zero external dependencies.
 
 ---
